@@ -1,18 +1,12 @@
 import { z } from "zod";
 
+import { DEFAULT_TTL, MAX_MESSAGE_LENGTH } from "@/constants";
 import type { StoredCiphertext, StoredKey } from "@/types";
-
-export const TTL_OPTIONS = [
-  { label: "5 minutes", value: 300 },
-  { label: "1 hour", value: 3600 },
-  { label: "24 hours", value: 86_400 },
-  { label: "7 days", value: 604_800 },
-] as const;
 
 export const encryptSchema = z
   .object({
-    expirationTtl: z.number().min(300).optional().default(3600),
-    message: z.string().min(1, "Message is required").max(5000),
+    expirationTtl: z.number().min(300).optional().default(DEFAULT_TTL),
+    message: z.string().min(1, "Message is required").max(MAX_MESSAGE_LENGTH),
   })
   .strict();
 
