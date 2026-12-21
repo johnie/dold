@@ -16,8 +16,15 @@ type SonnerTheme = NonNullable<ToasterProps["theme"]>;
 const isSonnerTheme = (theme: string): theme is SonnerTheme =>
   theme === "light" || theme === "dark" || theme === "system";
 
-const toSonnerTheme = (theme: string): SonnerTheme =>
+const toSonnerTheme = (theme: string) =>
   isSonnerTheme(theme) ? theme : "system";
+
+const toasterStyle: React.CSSProperties & Record<`--${string}`, string> = {
+  "--border-radius": "var(--radius)",
+  "--normal-bg": "var(--popover)",
+  "--normal-border": "var(--border)",
+  "--normal-text": "var(--popover-foreground)",
+};
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
@@ -25,7 +32,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={toSonnerTheme(theme)}
-      className="toaster group"
+      className="group"
       icons={{
         error: <IconCircleX className="size-4" />,
         info: <IconInfoCircle className="size-4" />,
@@ -33,15 +40,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         success: <IconCircleCheck className="size-4" />,
         warning: <IconAlertTriangle className="size-4" />,
       }}
-      style={
-        // SAFETY: Custom CSS properties for styling Sonner toast container.
-        {
-          "--border-radius": "var(--radius)",
-          "--normal-bg": "var(--popover)",
-          "--normal-border": "var(--border)",
-          "--normal-text": "var(--popover-foreground)",
-        } as React.CSSProperties
-      }
+      style={toasterStyle}
       {...props}
     />
   );
