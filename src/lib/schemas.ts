@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { StoredCiphertext, StoredKey } from "@/types";
+
 export const TTL_OPTIONS = [
   { label: "5 minutes", value: 300 },
   { label: "1 hour", value: 3600 },
@@ -20,5 +22,21 @@ export const decryptSchema = z
   })
   .strict();
 
+export const storedCiphertextSchema = z.object({
+  encrypted: z.string(),
+  iv: z.string(),
+}) satisfies z.ZodType<StoredCiphertext>;
+
+export const storedKeySchema = z.object({
+  key: z.object({
+    alg: z.string().optional(),
+    ext: z.boolean().optional(),
+    k: z.string(),
+    key_ops: z.array(z.string()).optional(),
+    kty: z.literal("oct"),
+  }),
+}) satisfies z.ZodType<StoredKey>;
+
 export type EncryptInput = z.infer<typeof encryptSchema>;
+
 export type DecryptInput = z.infer<typeof decryptSchema>;
