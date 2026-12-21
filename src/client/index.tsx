@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import App from "./app";
 
 const rootElement = document.querySelector("#root");
+
 if (rootElement) {
   const root = createRoot(rootElement);
   root.render(
