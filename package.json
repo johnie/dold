@@ -6,7 +6,7 @@
     "build": "vite build",
     "test": "vitest run",
     "preview": "$npm_execpath run build && vite preview",
-    "deploy": "$npm_execpath run build && wrangler deploy",
+    "deploy": "$npm_execpath run build && cf deploy --prebuilt",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "check": "ultracite check",
     "fix": "ultracite fix",
