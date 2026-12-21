@@ -1,18 +1,6 @@
-import { lazy, Suspense } from "react";
-
+import { DecryptView } from "@/components/decrypt-view";
+import { DoldForm } from "@/components/dold-form";
 import { DoldLogo } from "@/components/logo";
-
-const DecryptView = lazy(async () => {
-  const mod = await import("@/components/decrypt-view");
-
-  return { default: mod.DecryptView };
-});
-
-const DoldForm = lazy(async () => {
-  const mod = await import("@/components/dold-form");
-
-  return { default: mod.DoldForm };
-});
 
 const App = () => {
   const isDecryptPage = window.location.pathname.startsWith("/m/");
@@ -21,9 +9,7 @@ const App = () => {
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
         <DoldLogo />
-        <Suspense fallback={null}>
-          {isDecryptPage ? <DecryptView /> : <DoldForm />}
-        </Suspense>
+        {isDecryptPage ? <DecryptView /> : <DoldForm />}
       </div>
     </div>
   );
