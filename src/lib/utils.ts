@@ -20,29 +20,11 @@ export const generateId = (length = 16) => {
   return result;
 };
 
-export const arrayBufferToBase64 = (buffer: ArrayBuffer) => {
-  let binary = "";
-  const bytes = new Uint8Array(buffer);
-  const len = bytes.byteLength;
+export const arrayBufferToBase64 = (buffer: ArrayBuffer) =>
+  new Uint8Array(buffer).toBase64();
 
-  for (let i = 0; i < len; i += 1) {
-    binary += String.fromCodePoint(bytes[i]);
-  }
-
-  return btoa(binary);
-};
-
-export const base64ToArrayBuffer = (base64: string) => {
-  const binaryString = atob(base64);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-
-  for (let i = 0; i < len; i += 1) {
-    bytes[i] = binaryString.codePointAt(i) ?? 0;
-  }
-
-  return bytes.buffer;
-};
+export const base64ToArrayBuffer = (base64: string) =>
+  Uint8Array.fromBase64(base64).buffer;
 
 export const base64UrlEncode = (str: string) =>
   btoa(str).replaceAll("+", "-").replaceAll("/", "_").replace(/[=]+$/u, "");
