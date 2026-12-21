@@ -15,17 +15,15 @@ app.use("*", secureHeaders());
 
 app.use("*", csrf());
 
-app.use(renderer);
-
 const renderShell: Handler<DoldApp> = async (c) =>
   await c.render(<div id="root" />, {
     description: "Welcome to Dold, your secure message encryption service.",
     title: titleTemplate("Home"),
   });
 
-app.get("/", renderShell);
+app.get("/", renderer, renderShell);
 
-app.get("/m/:id", renderShell);
+app.get("/m/:id", renderer, renderShell);
 
 const routes = app
   .route("/api/encrypt", encryptRoute)
