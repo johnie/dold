@@ -1,68 +1,18 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
 
 import app from "../src/index";
 
-const createMockKV = () => {
-  const store = new Map<string, { expiration?: number; value: string }>();
-
-  return {
-    _clear: () => store.clear(),
-    _store: store,
-    delete: vi.fn<(key: string) => Promise<boolean>>((key: string) => {
-      const result = store.delete(key);
-      return Promise.resolve(result);
-    }),
-    get: vi.fn<(key: string) => Promise<string | null>>((key: string) => {
-      const item = store.get(key);
-      if (!item) {
-        return Promise.resolve(null);
-      }
-
-      if (item.expiration && Date.now() > item.expiration) {
-        store.delete(key);
-        return Promise.resolve(null);
-      }
-
-      return Promise.resolve(item.value);
-    }),
-    getWithMetadata: vi.fn<() => Promise<null>>(),
-    list: vi.fn<() => Promise<{ keys: []; list_complete: boolean }>>(),
-    put: vi.fn<
-      (
-        key: string,
-        value: string,
-        options?: { expirationTtl?: number }
-      ) => Promise<void>
-    >((key: string, value: string, options?: { expirationTtl?: number }) => {
-      const expiration = options?.expirationTtl
-        ? Date.now() + options.expirationTtl * 1000
-        : undefined;
-
-      store.set(key, { expiration, value });
-      return Promise.resolve();
-    }),
-  };
-};
-
-const mockKV = createMockKV();
-
 const testApp = {
-  request: (path: string, init?: RequestInit) => {
-    const req = new Request(`http://localhost${path}`, init);
-    // SAFETY: mockKV fulfills KVNamespace operations needed for test request handling.
-    return app.fetch(req, { DOLD: mockKV as KVNamespace });
-  },
+  request: async (path: string, init?: RequestInit) =>
+    await app.request(path, init, env),
 };
 
 describe("Encrypt/Decrypt API", () => {
-  beforeEach(() => {
-    mockKV._clear();
-    vi.clearAllMocks();
-  });
-
   describe("POST /api/encrypt", () => {
     it("should encrypt a message successfully", async () => {
       const message = "Hello, World!";
+
       const response = await testApp.request("/api/encrypt", {
         body: JSON.stringify({ message }),
         headers: { "Content-Type": "application/json" },
@@ -72,28 +22,41 @@ describe("Encrypt/Decrypt API", () => {
       expect(response.status).toBe(200);
 
       const data: { id: string } = await response.json();
-      expect(data).toHaveProperty("id");
+
       expect(data.id).toBeTypeOf("string");
       expect(data.id).toHaveLength(32);
-      expect(mockKV.put).toHaveBeenCalledTimes(2);
+      await expect(env.DOLD.get(data.id)).resolves.not.toBeNull();
+      await expect(env.DOLD.get(`doldKey:${data.id}`)).resolves.not.toBeNull();
     });
 
     it("should encrypt with custom expiration TTL", async () => {
       const message = "Test message";
       const expirationTtl = 7200;
+      const requestedAt = Math.floor(Date.now() / 1000);
 
       const response = await testApp.request("/api/encrypt", {
         body: JSON.stringify({ expirationTtl, message }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
+      const respondedAt = Math.ceil(Date.now() / 1000);
+
       expect(response.status).toBe(200);
 
-      expect(mockKV.put).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.any(String),
-        { expirationTtl }
-      );
+      const { id }: { id: string } = await response.json();
+      const { keys } = await env.DOLD.list();
+
+      const expirations = keys
+        .filter((key) => key.name === id || key.name === `doldKey:${id}`)
+        .map((key) => key.expiration);
+
+      expect(expirations).toHaveLength(2);
+
+      for (const expiration of expirations) {
+        expect(expiration).toBeGreaterThanOrEqual(requestedAt + expirationTtl);
+        expect(expiration).toBeLessThanOrEqual(respondedAt + expirationTtl);
+      }
     });
 
     it("should return 400 for empty message", async () => {
@@ -102,6 +65,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(400);
     });
 
@@ -111,6 +75,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(400);
     });
 
@@ -120,6 +85,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(400);
     });
 
@@ -129,6 +95,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(400);
     });
   });
@@ -154,11 +121,10 @@ describe("Encrypt/Decrypt API", () => {
       expect(decryptResponse.status).toBe(200);
 
       const decryptedData: { message: string } = await decryptResponse.json();
-      expect(decryptedData.message).toBe(originalMessage);
 
-      expect(mockKV.delete).toHaveBeenCalledWith(id);
-      expect(mockKV.delete).toHaveBeenCalledWith(`doldKey:${id}`);
-      expect(mockKV.delete).toHaveBeenCalledTimes(2);
+      expect(decryptedData.message).toBe(originalMessage);
+      await expect(env.DOLD.get(id)).resolves.toBeNull();
+      await expect(env.DOLD.get(`doldKey:${id}`)).resolves.toBeNull();
     });
 
     it("should handle special characters and unicode", async () => {
@@ -177,9 +143,11 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(decryptResponse.status).toBe(200);
 
       const decryptedData: { message: string } = await decryptResponse.json();
+
       expect(decryptedData.message).toBe(originalMessage);
     });
 
@@ -199,9 +167,11 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(decryptResponse.status).toBe(200);
 
       const decryptedData: { message: string } = await decryptResponse.json();
+
       expect(decryptedData.message).toBe(originalMessage);
     });
 
@@ -217,6 +187,7 @@ describe("Encrypt/Decrypt API", () => {
       expect(response.status).toBe(404);
 
       const data: { error: string } = await response.json();
+
       expect(data).toHaveProperty("error");
       expect(data.error).toBe("Secret not found or has expired");
     });
@@ -239,6 +210,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(400);
     });
 
@@ -266,6 +238,7 @@ describe("Encrypt/Decrypt API", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(secondDecryptResponse.status).toBe(404);
     });
   });
@@ -274,17 +247,19 @@ describe("Encrypt/Decrypt API", () => {
     it("should handle corrupted stored data", async () => {
       const id = "corrupted_data_id_padded_to_32chr";
 
-      await mockKV.put(id, "corrupted-json");
-      await mockKV.put(`doldKey:${id}`, "corrupted-key");
+      await env.DOLD.put(id, "corrupted-json");
+      await env.DOLD.put(`doldKey:${id}`, "corrupted-key");
 
       const response = await testApp.request("/api/decrypt", {
         body: JSON.stringify({ id }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       expect(response.status).toBe(500);
 
       const data: { error: string } = await response.json();
+
       expect(data).toHaveProperty("error");
       expect(data.error).toBe(
         "Decryption failed. The secret may have been tampered with or is invalid."

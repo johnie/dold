@@ -30,7 +30,9 @@ export const renderer = reactRenderer(({ children, title, description }) => (
       />
       <link rel="manifest" href="/site.webmanifest" />
       <title>{title}</title>
-      {description && <meta name="description" content={description} />}
+      {description === undefined || description === "" ? null : (
+        <meta name="description" content={description} />
+      )}
       <ViteClient />
       <ReactRefresh />
       <Link href="/src/style.css" rel="stylesheet" />

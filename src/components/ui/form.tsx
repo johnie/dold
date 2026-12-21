@@ -21,9 +21,8 @@ interface FormFieldContextValue<
   name: TName;
 }
 
-// SAFETY: Default context object conforms to FormFieldContextValue shape for initialization.
-const FormFieldContext = React.createContext<FormFieldContextValue>(
-  {} as FormFieldContextValue
+const FormFieldContext = React.createContext<FormFieldContextValue | null>(
+  null
 );
 
 const FormField = <
@@ -36,6 +35,7 @@ const FormField = <
     () => ({ name: props.name }),
     [props.name]
   );
+
   return (
     <FormFieldContext.Provider value={contextValue}>
       <Controller {...props} />
@@ -47,23 +47,34 @@ interface FormItemContextValue {
   id: string;
 }
 
-// SAFETY: Default context object conforms to FormItemContextValue shape for initialization.
-const FormItemContext = React.createContext<FormItemContextValue>(
-  {} as FormItemContextValue
-);
+const FormItemContext = React.createContext<FormItemContextValue | null>(null);
 
-const useFormField = () => {
+const useFormFieldContext = () => {
   const fieldContext = React.useContext(FormFieldContext);
-  const itemContext = React.useContext(FormItemContext);
-  const { getFieldState } = useFormContext();
-  const formState = useFormState({ name: fieldContext.name });
-  const fieldState = getFieldState(fieldContext.name, formState);
 
-  if (!fieldContext) {
+  if (fieldContext === null) {
     throw new Error("useFormField should be used within <FormField>");
   }
 
-  const { id } = itemContext;
+  return fieldContext;
+};
+
+const useFormItemContext = () => {
+  const itemContext = React.useContext(FormItemContext);
+
+  if (itemContext === null) {
+    throw new Error("useFormField should be used within <FormItem>");
+  }
+
+  return itemContext;
+};
+
+const useFormField = () => {
+  const fieldContext = useFormFieldContext();
+  const { id } = useFormItemContext();
+  const { getFieldState } = useFormContext();
+  const formState = useFormState({ name: fieldContext.name });
+  const fieldState = getFieldState(fieldContext.name, formState);
 
   return {
     ...fieldState,
@@ -74,6 +85,7 @@ const useFormField = () => {
     name: fieldContext.name,
   };
 };
+
 const FormItem = ({ className, ...props }: React.ComponentProps<"div">) => {
   const id = React.useId();
   const contextValue = React.useMemo(() => ({ id }), [id]);
@@ -115,7 +127,7 @@ const FormControl = ({ ...props }: React.ComponentProps<typeof Slot.Root>) => {
       data-slot="form-control"
       id={formItemId}
       aria-describedby={
-        error ? `${formDescriptionId} ${formMessageId}` : `${formDescriptionId}`
+        error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId
       }
       aria-invalid={Boolean(error)}
       {...props}
@@ -141,9 +153,9 @@ const FormDescription = ({
 
 const FormMessage = ({ className, ...props }: React.ComponentProps<"p">) => {
   const { error, formMessageId } = useFormField();
-  const body = error ? String(error.message ?? "") : props.children;
+  const body = error === undefined ? props.children : error.message;
 
-  if (!body) {
+  if (body === undefined || body === null || body === "") {
     return null;
   }
 

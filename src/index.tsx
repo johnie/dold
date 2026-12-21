@@ -12,16 +12,19 @@ import type { DoldApp } from "@/types";
 const app = new Hono<DoldApp>();
 
 app.use("*", secureHeaders());
+
 app.use("*", csrf());
+
 app.use(renderer);
 
-const renderShell: Handler<DoldApp> = (c) =>
-  c.render(<div id="root" />, {
+const renderShell: Handler<DoldApp> = async (c) =>
+  await c.render(<div id="root" />, {
     description: "Welcome to Dold, your secure message encryption service.",
     title: titleTemplate("Home"),
   });
 
 app.get("/", renderShell);
+
 app.get("/m/:id", renderShell);
 
 const routes = app

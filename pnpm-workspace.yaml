@@ -8,4 +8,6 @@ minimumReleaseAgeExclude:
   - react-dom@19.3.0
   - react@19.3.0
   - scheduler@0.28.0
-  - ultracite@7.11.1
+  - ultracite@7.11.1 || 8.4.0
+  - "@hookform/resolvers@7.0.24"
+  - hono-openapi@1.6.1

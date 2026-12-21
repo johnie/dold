@@ -101,8 +101,8 @@ Returns `404` if the message has already been read or has expired. Returns `500`
 
 ### Prerequisites
 
-- Node.js >= 20
-- pnpm
+- Node.js 24
+- pnpm 12
 - A Cloudflare account (for deployment)
 
 ### Install and run
@@ -121,7 +121,7 @@ pnpm dev          # Start dev server
 pnpm build        # Production build
 pnpm test         # Run test suite
 pnpm preview      # Build and preview locally
-pnpm deploy       # Build and deploy to Cloudflare Workers
+pnpm run deploy   # Build and deploy to Cloudflare Workers
 pnpm cf-typegen   # Generate TypeScript types for Cloudflare bindings
 ```
 
@@ -130,10 +130,12 @@ pnpm cf-typegen   # Generate TypeScript types for Cloudflare bindings
 The app requires a KV namespace bound as `DOLD`. To create one:
 
 ```bash
-npx wrangler kv namespace create DOLD
+pnpm exec wrangler kv namespace create DOLD
 ```
 
-Update the `id` in `wrangler.jsonc` with the returned namespace ID.
+Set `DOLD`'s `id` in `cloudflare.config.ts` to the returned namespace ID. Vite, `cf deploy`, and Vitest use this configuration. Tests use isolated local KV with remote bindings disabled.
+
+Run `pnpm exec cf auth login` before your first deployment.
 
 ## License
 

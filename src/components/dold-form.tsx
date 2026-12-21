@@ -72,7 +72,7 @@ export const DoldForm = ({
       },
     });
 
-    if (response.ok) {
+    if (response.status === 200) {
       const { id } = await response.json();
       const url = `${window.location.origin}/m/${id}`;
       setShareUrl(url);
@@ -85,13 +85,16 @@ export const DoldForm = ({
   }, []);
 
   const handleCopy = useCallback(async () => {
-    if (!shareUrl) {
+    if (shareUrl === null) {
       return;
     }
+
     await navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     toast("Link copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000);
   }, [shareUrl]);
 
   const handleReset = useCallback(() => {
@@ -101,7 +104,7 @@ export const DoldForm = ({
     form.reset();
   }, [form]);
 
-  if (shareUrl) {
+  if (shareUrl !== null) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
         <Card>
@@ -111,16 +114,14 @@ export const DoldForm = ({
           <CardContent>
             <div className="flex flex-col gap-4">
               <InputGroup>
-                <InputGroupInput
-                  readOnly
-                  value={shareUrl}
-                  className="truncate font-mono"
-                />
+                <InputGroupInput readOnly value={shareUrl} />
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     variant="ghost"
                     size="icon-xs"
-                    onClick={handleCopy}
+                    onClick={() => {
+                      void handleCopy();
+                    }}
                   >
                     {copied ? (
                       <IconCheck className="size-4" />
@@ -130,7 +131,7 @@ export const DoldForm = ({
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
-              {selectedTtl && (
+              {selectedTtl !== null && (
                 <Badge variant="secondary">Expires in {selectedTtl}</Badge>
               )}
               <Alert>
@@ -162,7 +163,11 @@ export const DoldForm = ({
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form
+              onSubmit={(event) => {
+                void form.handleSubmit(onSubmit)(event);
+              }}
+            >
               <div className="flex flex-col gap-6">
                 <FormField
                   control={form.control}
@@ -184,7 +189,9 @@ export const DoldForm = ({
                     <FormItem>
                       <FormLabel>Expires after</FormLabel>
                       <Select
-                        onValueChange={(v) => field.onChange(Number(v))}
+                        onValueChange={(v) => {
+                          field.onChange(Number(v));
+                        }}
                         value={String(field.value)}
                       >
                         <FormControl>
