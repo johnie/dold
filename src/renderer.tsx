@@ -1,3 +1,4 @@
+import latinFont from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
 import { reactRenderer } from "@hono/react-renderer";
 import {
   Script,
@@ -11,6 +12,13 @@ export const renderer = reactRenderer(({ children, title, description }) => (
     <head>
       <meta charSet="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link
+        rel="preload"
+        href={latinFont}
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+      />
       <link
         rel="apple-touch-icon"
         sizes="180x180"
