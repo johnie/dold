@@ -14,8 +14,11 @@ const app = new Hono<DoldApp>().post(
       const { message, expirationTtl } = c.req.valid("json");
 
       const cryptoKey = await generateAesKey();
-      const { encrypted, iv } = await encryptMessage(cryptoKey, message);
-      const key = await exportKey(cryptoKey);
+
+      const [{ encrypted, iv }, key] = await Promise.all([
+        encryptMessage(cryptoKey, message),
+        exportKey(cryptoKey),
+      ]);
 
       const id = generateId(32);
 
