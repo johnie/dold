@@ -30,10 +30,13 @@ export const DecryptView = () => {
     if (state.status !== "success") {
       return;
     }
+
     await navigator.clipboard.writeText(state.message);
     setCopied(true);
     toast("Message copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000);
   }, [state]);
 
   const handleReveal = useCallback(async () => {
@@ -41,6 +44,7 @@ export const DecryptView = () => {
 
     if (!id) {
       setState({ error: "Invalid link. Missing ID.", status: "error" });
+
       return;
     }
 
@@ -51,14 +55,16 @@ export const DecryptView = () => {
         json: { id },
       });
 
-      const data = await response.json();
       if (response.status === 200) {
-        setState({ message: data.message, status: "success" });
+        const { message } = await response.json();
+
+        setState({ message, status: "success" });
+      } else if (response.status === 400) {
+        setState({ error: "Invalid link.", status: "error" });
       } else {
-        setState({
-          error: data.error ?? "Failed to decrypt message.",
-          status: "error",
-        });
+        const { error } = await response.json();
+
+        setState({ error, status: "error" });
       }
     } catch {
       setState({
@@ -83,7 +89,12 @@ export const DecryptView = () => {
             <p className="text-muted-foreground text-sm">
               This message will be permanently deleted after reading.
             </p>
-            <Button onClick={handleReveal} className="w-full">
+            <Button
+              onClick={() => {
+                void handleReveal();
+              }}
+              className="w-full"
+            >
               Reveal message
             </Button>
           </div>
@@ -103,8 +114,10 @@ export const DecryptView = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-foreground absolute top-2 right-2 size-7"
-                onClick={handleCopy}
+                className="absolute top-2 right-2 size-7"
+                onClick={() => {
+                  void handleCopy();
+                }}
               >
                 {copied ? (
                   <IconCheck className="size-4" />
