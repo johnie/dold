@@ -4,17 +4,14 @@ import {
   IconCopy,
   IconInfoCircle,
 } from "@tabler/icons-react";
-import { hc } from "hono/client";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
+import { api } from "@/client/api";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { RouteType } from "@/index";
-
-const client = hc<RouteType>("/");
 
 type State =
   | { status: "idle" }
@@ -51,7 +48,7 @@ export const DecryptView = () => {
     setState({ status: "loading" });
 
     try {
-      const response = await client.api.decrypt.$post({
+      const response = await api.decrypt.$post({
         json: { id },
       });
 
