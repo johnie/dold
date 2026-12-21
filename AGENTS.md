@@ -13,7 +13,7 @@ Dold is a one-time secret sharing service. A message is encrypted with AES-GCM, 
 - `pnpm fix` - auto-fixes formatting and the lint errors that have a safe fix
 - `pnpm build` - production build into `dist/`
 - `pnpm preview` - build, then serve the production build locally
-- `pnpm deploy` - build and deploy to Cloudflare; needs `wrangler login` and access to the account that owns the `DOLD` namespace
+- `pnpm run deploy` - build and deploy with `cf deploy --prebuilt`; needs `pnpm exec cf auth login` and access to the account that owns the `DOLD` namespace. Plain `pnpm deploy` runs pnpm's built-in command, not this script
 - `pnpm cf-typegen` - writes `worker-configuration.d.ts`; the app uses the hand-written `DoldApp` type instead
 
 Node 24 (`.nvmrc`). The lefthook pre-commit hook runs `ultracite fix` on staged files. CI (`.github/workflows/ci.yml`) runs `pnpm test` on pushes to `main` and on PRs.
@@ -51,7 +51,7 @@ The key and the ciphertext always live under separate KV keys.
 ## Testing
 
 - Put unit tests next to their source as `*.test.ts`. Put integration tests in `test/`.
-- Integration tests run the real Hono app against real local KV from wrangler's `getPlatformProxy({ persist: false, remoteBindings: false })`. Start it in `beforeAll` inside the top-level `describe`, and dispose of it in `afterAll`.
+- Integration tests run inside the Workers runtime through `@cloudflare/vitest-plugin`, which reads `cloudflare.config.ts` with remote bindings disabled. Import `env` from `cloudflare:workers` and call `app.request(path, init, env)`. The tests use isolated local KV.
 - Do not use `vi.fn(impl)`, module mocks, or hand-written bindings. Assert on stored KV state, not on calls. Spies may only observe.
 - Keep each test to 5 `expect` calls or fewer.
 - A task is done when `pnpm check`, `pnpm exec tsc --noEmit`, and `pnpm test` all pass.
@@ -98,6 +98,6 @@ const { encrypted, iv } = JSON.parse(ciphertext) as StoredCiphertext;
 
 **Always:** run `pnpm check`, `pnpm exec tsc --noEmit`, and `pnpm test` before finishing. Validate request bodies and KV reads with Zod. Delete both KV entries after a successful decrypt.
 
-**Ask first:** adding or upgrading dependencies, changing `wrangler.jsonc` or the KV namespace IDs, changing the KV key layout, the stored record shape, or the encryption parameters (existing secrets would stop decrypting), editing CI workflows, or changing lint configuration.
+**Ask first:** adding or upgrading dependencies, changing `cloudflare.config.ts` or the KV namespace IDs, changing the KV key layout, the stored record shape, or the encryption parameters (existing secrets would stop decrypting), editing CI workflows, or changing lint configuration.
 
 **Never:** commit secrets, `.env`, or `.dev.vars`. Log, persist, or return plaintext messages or keys outside the decrypt response. Store the key and the ciphertext under the same KV key. Disable or suppress a lint rule to make `pnpm check` pass. Delete or weaken a failing test. Edit generated files. Force-push to `main`.
