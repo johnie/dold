@@ -6,32 +6,34 @@ import { encryptSchema } from "@/lib/schemas";
 import { generateId } from "@/lib/utils";
 import type { DoldApp, StoredCiphertext, StoredKey } from "@/types";
 
-const app = new Hono<DoldApp>();
+const app = new Hono<DoldApp>().post(
+  "/",
+  zValidator("json", encryptSchema),
+  async (c) => {
+    try {
+      const { message, expirationTtl } = c.req.valid("json");
 
-app.post("/", zValidator("json", encryptSchema), async (c) => {
-  try {
-    const { message, expirationTtl } = c.req.valid("json");
+      const cryptoKey = await generateAesKey();
+      const { encrypted, iv } = await encryptMessage(cryptoKey, message);
+      const key = await exportKey(cryptoKey);
 
-    const cryptoKey = await generateAesKey();
-    const { encrypted, iv } = await encryptMessage(cryptoKey, message);
-    const key = await exportKey(cryptoKey);
+      const id = generateId(32);
 
-    const id = generateId(32);
+      const stored: StoredCiphertext = { encrypted, iv };
+      const storedKey: StoredKey = { key };
 
-    const stored: StoredCiphertext = { encrypted, iv };
-    const storedKey: StoredKey = { key };
+      await Promise.all([
+        c.env.DOLD.put(id, JSON.stringify(stored), { expirationTtl }),
+        c.env.DOLD.put(`doldKey:${id}`, JSON.stringify(storedKey), {
+          expirationTtl,
+        }),
+      ]);
 
-    await Promise.all([
-      c.env.DOLD.put(id, JSON.stringify(stored), { expirationTtl }),
-      c.env.DOLD.put(`doldKey:${id}`, JSON.stringify(storedKey), {
-        expirationTtl,
-      }),
-    ]);
-
-    return c.json({ id }, 200);
-  } catch {
-    return c.json({ error: "Encryption failed" }, 500);
+      return c.json({ id }, 200);
+    } catch {
+      return c.json({ error: "Encryption failed" }, 500);
+    }
   }
-});
+);
 
 export default app;
